@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sparkles, MessageSquare } from 'lucide-react';
+import { Sparkles, Zap } from 'lucide-react';
 
 export default function Hero() {
   return (
@@ -34,11 +34,11 @@ export default function Hero() {
         Meet <strong style={{ color: '#fff' }}>Jorgius</strong>, the personal AI companion living right inside your native iMessage app. Zero downloads. Just text, command, and automate.
       </p>
 
-      {/* CTA Buttons - Arrow removed from Try Interactive Demo */}
+      {/* CTA Buttons */}
       <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap', marginBottom: '36px' }}>
-        <a href="#demo" className="btn-primary">
-          <MessageSquare size={16} />
-          <span>Try Interactive Demo</span>
+        <a href="#signup" className="btn-primary">
+          <Zap size={16} />
+          <span>Get Started</span>
         </a>
         <a href="#features" className="btn-secondary">
           <Sparkles size={15} color="#ffffff" />

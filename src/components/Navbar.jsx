@@ -29,9 +29,6 @@ export default function Navbar({ isLoggedIn, onAuthClick, onDashboardClick }) {
 
       {/* Navigation Links */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
-        <a href="#demo" className="hover-glow-text" style={{ textDecoration: 'none', fontSize: '0.88rem', fontWeight: '500' }}>
-          Live Demo
-        </a>
         <a href="#features" className="hover-glow-text" style={{ textDecoration: 'none', fontSize: '0.88rem', fontWeight: '500' }}>
           Features
         </a>

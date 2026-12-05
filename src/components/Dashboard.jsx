@@ -120,6 +120,13 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
   const [newMemoryCategory, setNewMemoryCategory] = useState('general');
   const [savingMemory, setSavingMemory] = useState(false);
 
+  const [proactiveState, setProactiveState] = useState(null);
+  const [loadingProactive, setLoadingProactive] = useState(false);
+  const [savingProactive, setSavingProactive] = useState(false);
+  const [newMonitorPrompt, setNewMonitorPrompt] = useState('');
+  const [newMonitorSchedule, setNewMonitorSchedule] = useState('watch');
+  const [newMonitorHour, setNewMonitorHour] = useState(9);
+
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -279,11 +286,94 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     }
   };
 
+  const getProactiveUserParam = () => {
+    const meta = user?.user_metadata || {};
+    const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
+    const cleanDigits = (rawPhone || '').replace(/\D/g, '');
+    return cleanDigits.length >= 10 ? `+1${cleanDigits.slice(-10)}` : (user?.email || '');
+  };
+
+  const fetchProactiveStream = async (silent = false) => {
+    const userParam = getProactiveUserParam();
+    if (!userParam) return;
+    if (!silent) setLoadingProactive(true);
+    try {
+      const res = await fetch(`https://notification-assistant.onrender.com/api/user/activity-stream?phone=${encodeURIComponent(userParam)}`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data.ok) setProactiveState(data);
+      }
+    } catch (err) {
+      console.error('Error fetching proactive stream:', err);
+    } finally {
+      if (!silent) setLoadingProactive(false);
+    }
+  };
+
+  const handleProactiveAction = async (payload, okMsg = '') => {
+    const userParam = getProactiveUserParam();
+    if (!userParam) return;
+    setSavingProactive(true);
+    try {
+      const res = await fetch('https://notification-assistant.onrender.com/api/user/proactive', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: userParam, ...payload })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setProactiveState((prev) => ({ ...(prev || {}), ...data }));
+        if (okMsg) {
+          setSuccessMsg(data.message || okMsg);
+          setTimeout(() => setSuccessMsg(''), 4000);
+        }
+      } else {
+        setErrorMsg(data.error || 'Could not update proactive setting.');
+        setTimeout(() => setErrorMsg(''), 4000);
+      }
+    } catch (err) {
+      setErrorMsg('Proactive update failed: ' + err.message);
+      setTimeout(() => setErrorMsg(''), 4000);
+    } finally {
+      setSavingProactive(false);
+    }
+  };
+
+  const handleDeleteMonitor = async (id) => {
+    const userParam = getProactiveUserParam();
+    if (!userParam) return;
+    setSavingProactive(true);
+    try {
+      const res = await fetch(`https://notification-assistant.onrender.com/api/user/proactive?id=${id}&phone=${encodeURIComponent(userParam)}`, {
+        method: 'DELETE'
+      });
+      const data = await res.json();
+      if (data.ok) {
+        setProactiveState((prev) => ({ ...(prev || {}), ...data }));
+        setSuccessMsg('Watch removed.');
+        setTimeout(() => setSuccessMsg(''), 3000);
+      }
+    } catch (err) {
+      console.error('Error deleting watch:', err);
+    } finally {
+      setSavingProactive(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!user) return;
+    fetchProactiveStream(true);
+    const interval = setInterval(() => fetchProactiveStream(true), 20000);
+    return () => clearInterval(interval);
+  }, [user, phoneNumber, isAdmin]);
+
   useEffect(() => {
     if (activeTab === 'knowledge') {
       fetchMemories();
     } else if (activeTab === 'expenses') {
       fetchExpenses();
+    } else if (activeTab === 'pulse') {
+      fetchProactiveStream();
     }
   }, [activeTab, phoneNumber, user]);
 
@@ -331,6 +421,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
 
   const navTabs = [
     { id: 'settings', label: 'Settings', icon: Settings },
+    { id: 'pulse', label: 'Proactive Pulse', icon: Zap },
     { id: 'interactions', label: 'Interactions', icon: MessageSquare },
     { id: 'voice', label: 'Voice & Phone Calls', icon: Phone, isUltra: true },
     { id: 'contacts', label: 'Contacts & Address Book', icon: Users, isUltra: true },
@@ -1228,7 +1319,33 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
       >
         <div>
           <div style={{ marginBottom: '28px' }}>
-            <span style={{ fontSize: '1.25rem', fontWeight: '800', fontFamily: 'var(--font-heading)', color: '#fff', display: 'block' }}>Jorgius</span>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+              <span style={{ fontSize: '1.25rem', fontWeight: '800', fontFamily: 'var(--font-heading)', color: '#fff', display: 'block' }}>Jorgius</span>
+              <button
+                type="button"
+                onClick={() => setActiveTab('pulse')}
+                title={`Autonomous Orb: ${proactiveState?.orb_state || 'ambient'} — click for Pulse & Automations`}
+                style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '6px' }}
+              >
+                <span className="jorgius-orb-wrap" style={{ width: '20px', height: '20px' }}>
+                  <span
+                    className={`jorgius-orb ${
+                      proactiveState?.orb_state === 'paused'
+                        ? 'orb-paused'
+                        : proactiveState?.orb_state === 'awaiting_reply'
+                          ? 'orb-awaiting'
+                          : proactiveState?.orb_state === 'watching'
+                            ? 'orb-watching'
+                            : ''
+                    }`}
+                    style={{ width: '18px', height: '18px', display: 'block' }}
+                  />
+                  <span
+                    className={`jorgius-orb-ring ${proactiveState?.orb_state === 'paused' ? 'ring-paused' : ''}`}
+                  />
+                </span>
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => {
@@ -1358,6 +1475,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
               </span>
               <h2 style={{ fontSize: '1.45rem', fontWeight: '800', color: '#fff', fontFamily: 'var(--font-heading)' }}>
                 {activeTab === 'settings' && 'Account Settings'}
+                {activeTab === 'pulse' && 'Proactive Pulse & Automations'}
                 {activeTab === 'interactions' && 'Jorgius Interactions'}
                 {activeTab === 'voice' && 'Voice Calls & Phone Logs'}
                 {activeTab === 'contacts' && 'Contacts & Address Book'}
@@ -3835,6 +3953,340 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
 
             </div>
           )}
+
+          {/* TAB: PROACTIVE PULSE & AUTOMATIONS */}
+          {activeTab === 'pulse' && (() => {
+            const orbState = proactiveState?.orb_state || 'ambient';
+            const orbClass = orbState === 'paused'
+              ? 'orb-paused'
+              : orbState === 'awaiting_reply'
+                ? 'orb-awaiting'
+                : orbState === 'watching'
+                  ? 'orb-watching'
+                  : '';
+            const orbMeta = {
+              ambient: { title: 'Ambient Awareness Active', desc: 'Quietly watching flights, inbox objects, calendar gaps, and your saved watches.', color: '#38bdf8' },
+              watching: { title: 'Active Watchers Running', desc: 'Actively monitoring custom triggers, flight status, and pre-meeting prep windows.', color: '#34d399' },
+              awaiting_reply: { title: 'Awaiting 1-Word Approval', desc: 'Jorgius staged a proposal and is ready to execute on a 1-word confirmation.', color: '#fbbf24' },
+              paused: { title: 'Quiet Mode (Paused)', desc: 'Proactive check-ins are paused until you re-enable Autonomous Mode.', color: '#94a3b8' },
+            }[orbState] || { title: 'Ambient Awareness', desc: 'Standing by.', color: '#38bdf8' };
+
+            const pulsesToday = proactiveState?.pulses_today ?? 0;
+            const dailyCap = proactiveState?.daily_cap ?? 6;
+            const capPct = Math.min(100, Math.round((pulsesToday / Math.max(dailyCap, 1)) * 100));
+            const monitors = proactiveState?.monitors || [];
+            const proposals = proactiveState?.pending_proposals || [];
+            const feedbackStats = proactiveState?.feedback_stats || [];
+            const recentMsgs = proactiveState?.recent_messages || [];
+
+            return (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* Living Orb & Autonomy Header Card */}
+                <div style={{
+                  background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 27, 75, 0.55))',
+                  border: '1px solid rgba(125, 211, 252, 0.22)',
+                  borderRadius: '20px',
+                  padding: '24px',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '20px'
+                }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flex: '1 1 320px' }}>
+                    <div className="jorgius-orb-wrap" style={{ width: '58px', height: '58px' }}>
+                      <div className={`jorgius-orb ${orbClass}`} style={{ width: '54px', height: '54px' }} />
+                      <div className={`jorgius-orb-ring ${orbState === 'paused' ? 'ring-paused' : ''}`} />
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '1.15rem', fontWeight: '800', color: '#fff', fontFamily: 'var(--font-heading)' }}>
+                          {orbMeta.title}
+                        </span>
+                        <span style={{
+                          fontSize: '0.7rem',
+                          fontWeight: '700',
+                          padding: '3px 9px',
+                          borderRadius: '999px',
+                          background: 'rgba(255,255,255,0.06)',
+                          border: `1px solid ${orbMeta.color}`,
+                          color: orbMeta.color,
+                          textTransform: 'uppercase'
+                        }}>
+                          {orbState.replace('_', ' ')}
+                        </span>
+                        <span style={{
+                          fontSize: '0.7rem',
+                          fontWeight: '600',
+                          padding: '3px 9px',
+                          borderRadius: '999px',
+                          background: proactiveState?.claw_connected ? 'rgba(16,185,129,0.14)' : 'rgba(245,158,11,0.14)',
+                          color: proactiveState?.claw_connected ? '#34d399' : '#fbbf24'
+                        }}>
+                          {proactiveState?.claw_connected ? 'iMessage Link Online' : 'iMessage Relay Standby'}
+                        </span>
+                      </div>
+                      <p style={{ fontSize: '0.84rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                        {orbMeta.desc}
+                      </p>
+                      <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                        <div style={{ flex: 1, maxWidth: '200px', height: '6px', background: 'rgba(255,255,255,0.08)', borderRadius: '999px', overflow: 'hidden' }}>
+                          <div style={{ width: `${capPct}%`, height: '100%', background: orbMeta.color, transition: 'width 0.3s ease' }} />
+                        </div>
+                        <span style={{ fontSize: '0.76rem', color: 'var(--text-secondary)' }}>
+                          Daily outreach budget: <strong style={{ color: '#fff' }}>{pulsesToday} / {dailyCap}</strong> ({proactiveState?.timezone || 'America/New_York'})
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <button
+                      type="button"
+                      onClick={() => fetchProactiveStream()}
+                      disabled={loadingProactive}
+                      className="btn-secondary"
+                      style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', padding: '9px 14px' }}
+                    >
+                      <RefreshCw size={14} className={loadingProactive ? 'animate-spin' : ''} />
+                      Refresh
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingProactive}
+                      onClick={() => handleProactiveAction(
+                        { action: 'toggle_mode', enabled: !(proactiveState?.proactive_enabled ?? true) },
+                        proactiveState?.proactive_enabled ? 'Proactive check-ins paused.' : 'Autonomous mode enabled.'
+                      )}
+                      className={proactiveState?.proactive_enabled === false ? 'btn-primary' : 'btn-secondary'}
+                      style={{ fontSize: '0.82rem', padding: '9px 16px' }}
+                    >
+                      {proactiveState?.proactive_enabled === false ? 'Resume Proactive Mode' : 'Pause Quiet Mode'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Pending 1-Word Approval Proposals */}
+                <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '18px', padding: '20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                    <div>
+                      <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Sparkles size={16} color="#fbbf24" /> Pending 1-Word Approvals ({proposals.length})
+                      </h3>
+                      <p style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
+                        Text back "yes", "book it", "make it 3pm", or "skip" over iMessage — or approve in 1 click here.
+                      </p>
+                    </div>
+                  </div>
+                  {proposals.length === 0 ? (
+                    <div style={{ padding: '16px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
+                      No pending proposals right now. When Jorgius spots a meeting request or an open calendar slot for a stale to-do, it will stage one here.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      {proposals.map((p) => (
+                        <div key={p.id} style={{
+                          padding: '14px 16px',
+                          borderRadius: '12px',
+                          background: 'rgba(251, 191, 36, 0.06)',
+                          border: '1px solid rgba(251, 191, 36, 0.25)',
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '12px'
+                        }}>
+                          <div style={{ flex: '1 1 280px' }}>
+                            <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', color: '#fbbf24', fontWeight: '700', marginBottom: '4px' }}>
+                              {p.proposal_type?.replace(/_/g, ' ')}
+                            </div>
+                            <div style={{ fontSize: '0.88rem', color: '#fff', fontWeight: '500' }}>{p.summary_text}</div>
+                          </div>
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="button"
+                              disabled={savingProactive}
+                              onClick={() => handleProactiveAction({ action: 'approve_proposal', proposal_id: p.id }, 'Proposal executed!')}
+                              className="btn-primary"
+                              style={{ fontSize: '0.78rem', padding: '7px 14px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <CheckCircle2 size={14} /> Approve
+                            </button>
+                            <button
+                              type="button"
+                              disabled={savingProactive}
+                              onClick={() => handleProactiveAction({ action: 'dismiss_proposal', proposal_id: p.id }, 'Proposal dismissed.')}
+                              className="btn-secondary"
+                              style={{ fontSize: '0.78rem', padding: '7px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                            >
+                              <XCircle size={14} /> Dismiss
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Custom Watches & Recurring Check-Ins */}
+                <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '18px', padding: '20px' }}>
+                  <h3 style={{ fontSize: '1rem', fontWeight: '700', color: '#fff', display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
+                    <Activity size={16} color="#34d399" /> Autonomous Watches & Check-Ins ({monitors.length})
+                  </h3>
+
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!newMonitorPrompt.trim()) return;
+                      await handleProactiveAction({
+                        action: 'create_monitor',
+                        topic_prompt: newMonitorPrompt.trim(),
+                        schedule_type: newMonitorSchedule,
+                        trigger_hour_local: Number(newMonitorHour) || 9
+                      }, 'Autonomous watch created!');
+                      setNewMonitorPrompt('');
+                    }}
+                    style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginBottom: '16px' }}
+                  >
+                    <input
+                      type="text"
+                      value={newMonitorPrompt}
+                      onChange={(e) => setNewMonitorPrompt(e.target.value)}
+                      placeholder="e.g. Text me if AA1234 changes gates, or send me a Friday afternoon recap"
+                      className="form-input"
+                      style={{ flex: '1 1 280px' }}
+                    />
+                    <select
+                      value={newMonitorSchedule}
+                      onChange={(e) => setNewMonitorSchedule(e.target.value)}
+                      className="form-input"
+                      style={{ width: '140px' }}
+                    >
+                      <option value="watch">Always Watch</option>
+                      <option value="daily">Daily Check-In</option>
+                      <option value="interval">Every Few Hours</option>
+                    </select>
+                    {newMonitorSchedule === 'daily' && (
+                      <input
+                        type="number"
+                        min={0}
+                        max={23}
+                        value={newMonitorHour}
+                        onChange={(e) => setNewMonitorHour(e.target.value)}
+                        className="form-input"
+                        style={{ width: '90px' }}
+                        title="Local hour (0-23)"
+                      />
+                    )}
+                    <button type="submit" disabled={savingProactive} className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 16px', fontSize: '0.82rem' }}>
+                      <Plus size={14} /> Add Watch
+                    </button>
+                  </form>
+
+                  {monitors.length === 0 ? (
+                    <div style={{ padding: '14px', borderRadius: '12px', background: 'rgba(255,255,255,0.02)', color: 'var(--text-secondary)', fontSize: '0.84rem' }}>
+                      No custom monitors active yet. You can also text Jorgius things like "Keep an eye on emails from Sarah" or "Remind me every morning at 8am".
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                      {monitors.map((m) => (
+                        <div key={m.id} style={{
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          background: 'rgba(255,255,255,0.03)',
+                          border: '1px solid rgba(255,255,255,0.07)',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '12px'
+                        }}>
+                          <div>
+                            <div style={{ fontSize: '0.88rem', color: '#fff', fontWeight: '600' }}>{m.topic_prompt}</div>
+                            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '3px' }}>
+                              Type: {m.schedule_type}{m.schedule_type === 'daily' ? ` @ ${m.trigger_hour_local}:00` : ''} • Channel: {m.channel}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={savingProactive}
+                            onClick={() => handleDeleteMonitor(m.id)}
+                            className="btn-secondary"
+                            style={{ padding: '6px 10px', fontSize: '0.76rem', color: '#f87171', borderColor: 'rgba(248,113,113,0.25)' }}
+                            title="Cancel watch"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Adaptive Feedback & Live Activity Grid */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                  <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '18px', padding: '18px' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '700', color: '#fff', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <ShieldCheck size={16} color="#38bdf8" /> Adaptive Sensitivity
+                    </h3>
+                    <p style={{ fontSize: '0.76rem', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+                      Categories automatically mute after 3 ignored check-ins (&ge;12h apart) and unmute automatically when you engage.
+                    </p>
+                    {feedbackStats.length === 0 ? (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>No proactive feedback history yet.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {feedbackStats.map((fb) => (
+                          <div key={fb.category} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: '10px', background: 'rgba(255,255,255,0.03)' }}>
+                            <div>
+                              <span style={{ fontSize: '0.82rem', fontWeight: '600', color: '#fff', textTransform: 'capitalize' }}>
+                                {fb.category?.replace(/_/g, ' ')}
+                              </span>
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
+                                Engaged: {fb.engaged_count} • Ignored streak: {fb.ignored_streak}
+                              </div>
+                            </div>
+                            {fb.muted ? (
+                              <button
+                                type="button"
+                                disabled={savingProactive}
+                                onClick={() => handleProactiveAction({ action: 'unmute_category', category: fb.category }, `Unmuted ${fb.category} nudges.`)}
+                                className="btn-secondary"
+                                style={{ fontSize: '0.72rem', padding: '5px 10px', color: '#fbbf24' }}
+                              >
+                                Unmute
+                              </button>
+                            ) : (
+                              <span style={{ fontSize: '0.7rem', color: '#34d399', fontWeight: '600' }}>Active</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ background: 'rgba(255,255,255,0.025)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: '18px', padding: '18px' }}>
+                    <h3 style={{ fontSize: '0.95rem', fontWeight: '700', color: '#fff', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <MessageSquare size={16} color="#a78bfa" /> Recent Assistant Stream
+                    </h3>
+                    {recentMsgs.length === 0 ? (
+                      <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>No recent thread messages recorded yet.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        {recentMsgs.map((m) => (
+                          <div key={m.id} style={{ padding: '8px 10px', borderRadius: '10px', background: m.role === 'user' ? 'rgba(56,189,248,0.08)' : 'rgba(255,255,255,0.03)', fontSize: '0.78rem' }}>
+                            <span style={{ fontWeight: '700', color: m.role === 'user' ? '#7dd3fc' : '#c4b5fd', marginRight: '6px' }}>
+                              {m.role === 'user' ? 'You:' : 'Jorgius:'}
+                            </span>
+                            <span style={{ color: '#e2e8f0' }}>{m.message}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* TAB: ADMIN SYSTEM STATUS EDITOR */}
           {activeTab === 'status' && isAdmin && (

@@ -329,3 +329,73 @@ select option:checked {
   display: inline-block;
 }
 
+/* Autonomous Assistant Living Orb */
+@keyframes jorgiusOrbBreathe {
+  0%, 100% {
+    transform: scale(0.94) rotate(0deg);
+    box-shadow: 0 0 18px rgba(56, 189, 248, 0.35), inset 0 0 14px rgba(255, 255, 255, 0.35);
+  }
+  50% {
+    transform: scale(1.06) rotate(180deg);
+    box-shadow: 0 0 32px rgba(99, 102, 241, 0.55), inset 0 0 22px rgba(255, 255, 255, 0.55);
+  }
+}
+
+@keyframes jorgiusOrbPing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.jorgius-orb-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.jorgius-orb-ring {
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
+  animation: jorgiusOrbPing 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.jorgius-orb {
+  border-radius: 9999px;
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #7dd3fc 35%, #6366f1 75%, #0f172a 100%);
+  animation: jorgiusOrbBreathe 3.8s ease-in-out infinite;
+  transition: all 0.4s ease;
+}
+
+.jorgius-orb.orb-watching {
+  background: radial-gradient(circle at 30% 30%, #ffffff 0%, #34d399 35%, #0284c7 78%, #0f172a 100%);
+  animation-duration: 2.8s;
+}
+
+.jorgius-orb.orb-awaiting {
+  background: radial-gradient(circle at 30% 30%, #fef08a 0%, #fbbf24 38%, #ec4899 78%, #1e1b4b 100%);
+  animation-duration: 1.8s;
+}
+
+.jorgius-orb.orb-paused {
+  background: radial-gradient(circle at 30% 30%, #cbd5e1 0%, #64748b 45%, #1e293b 100%);
+  animation: none;
+  box-shadow: 0 0 8px rgba(148, 163, 184, 0.2);
+}
+
+.jorgius-orb.orb-paused + .jorgius-orb-ring,
+.jorgius-orb-ring.ring-paused {
+  animation: none;
+  opacity: 0.15;
+}
+
+

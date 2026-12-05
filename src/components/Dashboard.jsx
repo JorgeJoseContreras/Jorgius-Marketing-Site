@@ -2658,7 +2658,9 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
 
                                 {acc.needs_reconnect && (
                                   <a
-                                    href={acc.type === 'google' ? 'https://notification-assistant.onrender.com/auth/login' : 'https://notification-assistant.onrender.com/auth/microsoft/login'}
+                                    href={acc.type === 'google'
+                                      ? `https://notification-assistant.onrender.com/auth/login?phone=${encodeURIComponent(getProactiveUserParam())}`
+                                      : `https://notification-assistant.onrender.com/auth/microsoft/login?phone=${encodeURIComponent(getProactiveUserParam())}`}
                                     target="_blank"
                                     rel="noreferrer"
                                     style={{
@@ -2747,7 +2749,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                             </p>
                           </div>
                           <a
-                            href="https://notification-assistant.onrender.com/auth/login"
+                            href={`https://notification-assistant.onrender.com/auth/login?phone=${encodeURIComponent(getProactiveUserParam())}`}
                             target="_blank"
                             rel="noreferrer"
                             className="btn-primary"
@@ -2774,7 +2776,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                             </p>
                           </div>
                           <a
-                            href="https://notification-assistant.onrender.com/auth/microsoft/login"
+                            href={`https://notification-assistant.onrender.com/auth/microsoft/login?phone=${encodeURIComponent(getProactiveUserParam())}`}
                             target="_blank"
                             rel="noreferrer"
                             className="btn-primary"

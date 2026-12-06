@@ -1,3 +1,4 @@
+import { portalFetch } from './apiClient';
 const STORAGE_KEY = 'jorgius_system_status_v1';
 const VERSION_KEY = 'jorgius_app_version_v1';
 
@@ -85,7 +86,7 @@ export const saveSystemStatus = (newStatusData) => {
     window.dispatchEvent(new Event('status-update'));
 
     // Asynchronously sync to backend DB
-    fetch('https://notification-assistant.onrender.com/api/system-status', {
+    portalFetch('https://notification-assistant.onrender.com/api/system-status', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: updated })

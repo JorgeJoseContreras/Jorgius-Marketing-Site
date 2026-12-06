@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase, supabaseAdmin } from '../utils/supabaseClient';
+import { portalFetch } from '../utils/apiClient';
 import { createStripeCheckoutSession } from '../utils/stripeClient';
 import { getAppVersion } from '../utils/statusStore';
 import TiltCard from './TiltCard';
@@ -161,7 +162,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
       if (!userParam) return;
 
       try {
-        const res = await fetch(`https://notification-assistant.onrender.com/api/user/analytics?user_id=${encodeURIComponent(userParam)}`);
+        const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/analytics?user_id=${encodeURIComponent(userParam)}`);
         if (res.ok) {
           const data = await res.json();
           if (data.ok && isMounted) {
@@ -194,7 +195,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/contacts?phone=${encodeURIComponent(rawPhone)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/contacts?phone=${encodeURIComponent(rawPhone)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.ok) setContacts(data.contacts || []);
@@ -211,7 +212,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/calls?phone=${encodeURIComponent(rawPhone)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/calls?phone=${encodeURIComponent(rawPhone)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.ok) setCalls(data.calls || []);
@@ -229,7 +230,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch('https://notification-assistant.onrender.com/api/user/contacts', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -258,7 +259,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
   const handleDeleteContact = async (id, name) => {
     if (!window.confirm(`Are you sure you want to delete ${name} from your contacts?`)) return;
     try {
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/contacts/${id}`, {
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/contacts/${id}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -274,7 +275,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     const phoneParam = rawDigits ? `+1${rawDigits}` : (user?.email || '+19549997574');
     setLoadingMemories(true);
     try {
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/memories?phone=${encodeURIComponent(phoneParam)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/memories?phone=${encodeURIComponent(phoneParam)}`);
       if (res.ok) {
         const data = await res.json();
         setMemories(data.memories || []);
@@ -298,7 +299,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     if (!userParam) return;
     if (!silent) setLoadingProactive(true);
     try {
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/activity-stream?phone=${encodeURIComponent(userParam)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/activity-stream?phone=${encodeURIComponent(userParam)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.ok) setProactiveState(data);
@@ -315,7 +316,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     if (!userParam) return;
     setSavingProactive(true);
     try {
-      const res = await fetch('https://notification-assistant.onrender.com/api/user/proactive', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/proactive', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: userParam, ...payload })
@@ -344,7 +345,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     if (!userParam) return;
     setSavingProactive(true);
     try {
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/proactive?id=${id}&phone=${encodeURIComponent(userParam)}`, {
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/proactive?id=${id}&phone=${encodeURIComponent(userParam)}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -384,7 +385,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     const rawDigits = (phoneNumber || '').replace(/\D/g, '');
     const phoneParam = rawDigits ? `+1${rawDigits}` : (user?.email || '+19549997574');
     try {
-      const res = await fetch('https://notification-assistant.onrender.com/api/user/memories', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/memories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -408,7 +409,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
   const handleDeleteMemory = async (factId, text) => {
     if (!window.confirm(`Delete this learned memory from Jorgius Knowledge Bank?\n\n"${text}"`)) return;
     try {
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/memories?id=${factId}`, {
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/memories?id=${factId}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -496,7 +497,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
       const meta = user.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
       const userEmail = user.email || '';
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/connected-accounts?phone=${encodeURIComponent(rawPhone)}&email=${encodeURIComponent(userEmail)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/connected-accounts?phone=${encodeURIComponent(rawPhone)}&email=${encodeURIComponent(userEmail)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.ok) {
@@ -521,7 +522,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/apple-credentials?phone=${encodeURIComponent(rawPhone)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/apple-credentials?phone=${encodeURIComponent(rawPhone)}`);
       if (res.ok) {
         const data = await res.json();
         setAppleInfo(data);
@@ -539,7 +540,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/voice?phone=${encodeURIComponent(rawPhone)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/voice?phone=${encodeURIComponent(rawPhone)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.current_voice?.name) {
@@ -556,7 +557,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      await fetch('https://notification-assistant.onrender.com/api/user/voice', {
+      await portalFetch('https://notification-assistant.onrender.com/api/user/voice', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -601,7 +602,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/expenses?phone=${encodeURIComponent(rawPhone)}`);
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/expenses?phone=${encodeURIComponent(rawPhone)}`);
       if (res.ok) {
         const data = await res.json();
         if (data.ok) {
@@ -618,7 +619,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
 
   const handleDeleteExpense = async (id) => {
     try {
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/expenses?id=${id}`, {
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/expenses?id=${id}`, {
         method: 'DELETE'
       });
       if (res.ok) {
@@ -641,7 +642,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch('https://notification-assistant.onrender.com/api/user/apple-credentials', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/apple-credentials', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -673,7 +674,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch(`https://notification-assistant.onrender.com/api/user/apple-credentials?phone=${encodeURIComponent(rawPhone)}`, {
+      const res = await portalFetch(`https://notification-assistant.onrender.com/api/user/apple-credentials?phone=${encodeURIComponent(rawPhone)}`, {
         method: 'DELETE'
       });
       const data = await res.json();
@@ -701,7 +702,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     try {
       const meta = user?.user_metadata || {};
       const rawPhone = phoneNumber || meta.phone_number || (isAdmin ? '+19549997574' : '');
-      const res = await fetch('https://notification-assistant.onrender.com/api/user/set-default-email', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/set-default-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: accountEmail, type: accountType, phone: rawPhone }),
@@ -718,7 +719,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     if (!window.confirm(`Are you sure you want to disconnect ${accountEmail}?`)) return;
     setDisconnectingEmail(accountEmail);
     try {
-      const res = await fetch('https://notification-assistant.onrender.com/api/user/disconnect-account', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/disconnect-account', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email: accountEmail, type: accountType }),
@@ -782,7 +783,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
       // 2. Fetch Database AllowedUsers (includes Justin 9546816129 and DB roster)
       let dbUsers = [];
       try {
-        const res = await fetch('https://notification-assistant.onrender.com/api/admin/users');
+        const res = await portalFetch('https://notification-assistant.onrender.com/api/admin/users');
         const dbJson = await res.json();
         if (dbJson.ok && dbJson.users) {
           dbUsers = dbJson.users;
@@ -863,7 +864,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
       if (u.id && !u.id.startsWith('db-')) {
         await supabaseAdmin.auth.admin.deleteUser(u.id);
       }
-      await fetch('https://notification-assistant.onrender.com/api/admin/delete-user', {
+      await portalFetch('https://notification-assistant.onrender.com/api/admin/delete-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone_number: targetVal })
@@ -946,7 +947,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     }
 
     try {
-      const res = await fetch('https://notification-assistant.onrender.com/api/admin/send-message', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/admin/send-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -985,7 +986,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     const inviteMessage = `Hey! ${username || 'Your friend'} invited you to try Jorgius AI. Sign up using their link to get started: ${refLink}`;
 
     try {
-      await fetch('https://notification-assistant.onrender.com/api/admin/send-message', {
+      await portalFetch('https://notification-assistant.onrender.com/api/admin/send-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1017,7 +1018,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     const inviteMessage = `Hey! You've been invited by Admin to create your account on Jorgius AI. Sign up here to activate your access: https://jorgius.com/#pricing`;
 
     try {
-      await fetch('https://notification-assistant.onrender.com/api/admin/send-message', {
+      await portalFetch('https://notification-assistant.onrender.com/api/admin/send-message', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -1140,7 +1141,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
         : 'https://notification-assistant.onrender.com/api/user/rename-config';
 
       try {
-        await fetch(botApiUrl, {
+        await portalFetch(botApiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -1276,7 +1277,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
 
       // Sync/update database record on backend via /api/admin/update-user
       try {
-        await fetch('https://notification-assistant.onrender.com/api/admin/update-user', {
+        await portalFetch('https://notification-assistant.onrender.com/api/admin/update-user', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({

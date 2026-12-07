@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { supabase, supabaseAdmin } from '../utils/supabaseClient';
+import { supabase } from '../utils/supabaseClient';
 import { portalFetch } from '../utils/apiClient';
 import { createStripeCheckoutSession } from '../utils/stripeClient';
 import { getAppVersion } from '../utils/statusStore';
@@ -129,6 +129,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
   const [newMonitorHour, setNewMonitorHour] = useState(9);
 
   const [loading, setLoading] = useState(false);
+  const [connectingProvider, setConnectingProvider] = useState(null);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -734,6 +735,40 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     }
   };
 
+  const handleStartOAuthLink = async (provider) => {
+    if (connectingProvider) return;
+    setConnectingProvider(provider);
+    setErrorMsg('');
+    const popup = window.open('', '_blank');
+    try {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/user/oauth/start-link', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ provider }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.url) {
+        if (popup) popup.close();
+        throw new Error(data?.detail || data?.error || `HTTP ${res.status}`);
+      }
+      if (popup) {
+        try {
+          popup.opener = null;
+          popup.location.href = data.url;
+        } catch {
+          window.location.assign(data.url);
+        }
+      } else {
+        window.location.assign(data.url);
+      }
+    } catch (err) {
+      if (popup) popup.close();
+      setErrorMsg(`Failed to start ${provider === 'google' ? 'Google' : 'Outlook'} authorization: ` + err.message);
+    } finally {
+      setConnectingProvider(null);
+    }
+  };
+
   const activatePlan = async (targetPlan = 'pro') => {
     setLoading(true);
     const selectedPlan = targetPlan === 'ultra' ? 'ultra' : 'pro';
@@ -776,21 +811,14 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     if (!isAdmin) return;
     setLoading(true);
     try {
-      // 1. Fetch Supabase Auth users
-      const { data: subData } = await supabaseAdmin.auth.admin.listUsers();
-      const supUsers = subData?.users || [];
-
-      // 2. Fetch Database AllowedUsers (includes Justin 9546816129 and DB roster)
-      let dbUsers = [];
-      try {
-        const res = await portalFetch('https://notification-assistant.onrender.com/api/admin/users');
-        const dbJson = await res.json();
-        if (dbJson.ok && dbJson.users) {
-          dbUsers = dbJson.users;
-        }
-      } catch (dbErr) {
-        console.warn('Error fetching DB users:', dbErr);
+      // Fetch combined Supabase Auth + Database AllowedUsers from authenticated backend admin route
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/admin/users');
+      const dbJson = await res.json().catch(() => ({}));
+      if (!res.ok || !dbJson.ok) {
+        throw new Error(dbJson.detail || dbJson.error || `HTTP ${res.status}`);
       }
+      const supUsers = dbJson.supabase_users || [];
+      const dbUsers = dbJson.users || [];
 
       // Combine Supabase Auth + Database users into a unified list, strictly deduplicated
       const combined = [];
@@ -861,14 +889,19 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      if (u.id && !u.id.startsWith('db-')) {
-        await supabaseAdmin.auth.admin.deleteUser(u.id);
+      const payload = { phone_number: targetVal || '' };
+      if (u.id && !String(u.id).startsWith('db-')) {
+        payload.supabase_user_id = u.id;
       }
-      await portalFetch('https://notification-assistant.onrender.com/api/admin/delete-user', {
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/admin/delete-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone_number: targetVal })
+        body: JSON.stringify(payload)
       });
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok || resJson.ok === false) {
+        throw new Error(resJson.detail || resJson.error || `HTTP ${res.status}`);
+      }
       setSuccessMsg(`User '${nameLabel}' deleted silently.`);
       fetchAllUsers();
     } catch (err) {
@@ -1261,33 +1294,25 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
 
     try {
       const rawDigits = editPhone.replace(/\D/g, '');
-      const isDbUser = selectedUser.id && selectedUser.id.startsWith('db-');
-
-      if (!isDbUser) {
-        const { error } = await supabaseAdmin.auth.admin.updateUserById(selectedUser.id, {
-          user_metadata: {
-            ...selectedUser.user_metadata,
-            plan: editPlan,
-            phone_number: rawDigits,
-            username: editUsername,
-          },
-        });
-        if (error) throw error;
+      const isDbUser = selectedUser.id && String(selectedUser.id).startsWith('db-');
+      const payload = {
+        phone_number: rawDigits || selectedUser.user_metadata?.phone_number || '',
+        known_name: editUsername,
+        username: editUsername,
+        plan: editPlan,
+      };
+      if (!isDbUser && selectedUser.id) {
+        payload.supabase_user_id = selectedUser.id;
       }
 
-      // Sync/update database record on backend via /api/admin/update-user
-      try {
-        await portalFetch('https://notification-assistant.onrender.com/api/admin/update-user', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            phone_number: rawDigits || selectedUser.email,
-            known_name: editUsername,
-            plan: editPlan
-          })
-        });
-      } catch (backendErr) {
-        console.warn('Backend update warning:', backendErr);
+      const res = await portalFetch('https://notification-assistant.onrender.com/api/admin/update-user', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const resJson = await res.json().catch(() => ({}));
+      if (!res.ok || resJson.ok === false) {
+        throw new Error(resJson.detail || resJson.error || `HTTP ${res.status}`);
       }
 
       setSuccessMsg('User profile updated successfully.');
@@ -2658,20 +2683,19 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                                 )}
 
                                 {acc.needs_reconnect && (
-                                  <a
-                                    href={acc.type === 'google'
-                                      ? `https://notification-assistant.onrender.com/auth/login?phone=${encodeURIComponent(getProactiveUserParam())}`
-                                      : `https://notification-assistant.onrender.com/auth/microsoft/login?phone=${encodeURIComponent(getProactiveUserParam())}`}
-                                    target="_blank"
-                                    rel="noreferrer"
+                                  <button
+                                    type="button"
+                                    onClick={() => handleStartOAuthLink(acc.type === 'google' ? 'google' : 'microsoft')}
+                                    disabled={connectingProvider !== null}
                                     style={{
                                       padding: '7px 12px',
                                       background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)',
+                                      border: 'none',
                                       borderRadius: '8px',
                                       color: '#000',
                                       fontSize: '0.78rem',
                                       fontWeight: '700',
-                                      textDecoration: 'none',
+                                      cursor: connectingProvider !== null ? 'wait' : 'pointer',
                                       display: 'flex',
                                       alignItems: 'center',
                                       justifyContent: 'center',
@@ -2680,7 +2704,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                                   >
                                     <ExternalLink size={12} />
                                     <span>Re-Authorize {acc.type === 'google' ? 'Google' : 'Outlook'}</span>
-                                  </a>
+                                  </button>
                                 )}
                                 
                                 <button
@@ -2749,15 +2773,15 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                               Authorize Jorgius to read unread Gmail messages, extract 2FA codes, and summarize important emails.
                             </p>
                           </div>
-                          <a
-                            href={`https://notification-assistant.onrender.com/auth/login?phone=${encodeURIComponent(getProactiveUserParam())}`}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => handleStartOAuthLink('google')}
+                            disabled={connectingProvider !== null}
                             className="btn-primary"
-                            style={{ width: '100%', padding: '10px', justifyContent: 'center', fontSize: '0.84rem', gap: '6px', textDecoration: 'none', background: 'linear-gradient(135deg, #4285F4 0%, #34a853 100%)' }}
+                            style={{ width: '100%', padding: '10px', justifyContent: 'center', fontSize: '0.84rem', gap: '6px', border: 'none', cursor: connectingProvider !== null ? 'wait' : 'pointer', background: 'linear-gradient(135deg, #4285F4 0%, #34a853 100%)' }}
                           >
-                            <span>Connect Google Account</span>
-                          </a>
+                            <span>{connectingProvider === 'google' ? 'Connecting...' : 'Connect Google Account'}</span>
+                          </button>
                         </div>
                       </TiltCard>
 
@@ -2776,15 +2800,15 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                               Connect your Microsoft Outlook or Office 365 inbox for automated unread email polling and alerts.
                             </p>
                           </div>
-                          <a
-                            href={`https://notification-assistant.onrender.com/auth/microsoft/login?phone=${encodeURIComponent(getProactiveUserParam())}`}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
+                            onClick={() => handleStartOAuthLink('microsoft')}
+                            disabled={connectingProvider !== null}
                             className="btn-primary"
-                            style={{ width: '100%', padding: '10px', justifyContent: 'center', fontSize: '0.84rem', gap: '6px', textDecoration: 'none', background: 'linear-gradient(135deg, #0078d4 0%, #005a9e 100%)' }}
+                            style={{ width: '100%', padding: '10px', justifyContent: 'center', fontSize: '0.84rem', gap: '6px', border: 'none', cursor: connectingProvider !== null ? 'wait' : 'pointer', background: 'linear-gradient(135deg, #0078d4 0%, #005a9e 100%)' }}
                           >
-                            <span>Connect Outlook Account</span>
-                          </a>
+                            <span>{connectingProvider === 'microsoft' ? 'Connecting...' : 'Connect Outlook Account'}</span>
+                          </button>
                         </div>
                       </TiltCard>
 

@@ -1,4 +1,4 @@
-import { supabase } from './supabaseClient';
+import { supabase } from './supabaseClient.js';
 
 export const BACKEND_BASE_URL = 'https://notification-assistant.onrender.com';
 

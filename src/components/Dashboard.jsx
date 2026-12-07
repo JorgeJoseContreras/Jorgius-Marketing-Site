@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { supabase } from '../utils/supabaseClient';
 import { portalFetch } from '../utils/apiClient';
+import { bindRosterAccount } from '../utils/adminBinding';
 import { createStripeCheckoutSession } from '../utils/stripeClient';
 import { getAppVersion } from '../utils/statusStore';
 import TiltCard from './TiltCard';
@@ -1293,13 +1294,7 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     setErrorMsg('');
     setSuccessMsg('');
     try {
-      const res = await portalFetch(`/api/admin/supabase/users/${encodeURIComponent(selectedUser.id)}/binding`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+      await bindRosterAccount(portalFetch, selectedUser, phone);
       setSelectedUser(null);
       await fetchAllUsers();
       setSuccessMsg('Supabase account bound to the roster phone.');

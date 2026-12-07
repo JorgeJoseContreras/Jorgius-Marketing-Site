@@ -90,6 +90,8 @@ export const saveSystemStatus = (newStatusData) => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: updated })
+    }).then((response) => {
+      if (!response.ok) throw new Error(`Status update rejected (HTTP ${response.status})`);
     }).catch((err) => console.warn('Status cloud sync note:', err));
 
     return true;

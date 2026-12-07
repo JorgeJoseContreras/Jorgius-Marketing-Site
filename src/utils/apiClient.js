@@ -12,18 +12,23 @@ export async function portalFetch(pathOrUrl, options = {}) {
     : `${BACKEND_BASE_URL}${pathOrUrl.startsWith('/') ? '' : '/'}${pathOrUrl}`;
 
   const headers = new Headers(options.headers || {});
-  try {
-    const { data } = await supabase.auth.getSession();
+  const endpoint = new URL(url);
+  if (endpoint.origin !== BACKEND_BASE_URL) {
+    throw new Error('Unexpected portal API origin');
+  }
+  const publicStatus = endpoint.pathname === '/api/system-status'
+    && (options.method || 'GET').toUpperCase() === 'GET';
+  if (!publicStatus && !headers.has('Authorization')) {
+    const { data, error } = await supabase.auth.getSession();
+    if (error) throw error;
     const token = data?.session?.access_token;
-    if (token && !headers.has('Authorization')) {
-      headers.set('Authorization', `Bearer ${token}`);
-    }
-  } catch {
-    // Non-fatal: falls back to unauthenticated headers if session lookup fails
+    if (!token) throw new Error('Sign in again to continue.');
+    headers.set('Authorization', `Bearer ${token}`);
   }
 
   return fetch(url, {
     ...options,
+    redirect: 'error',
     headers,
   });
 }

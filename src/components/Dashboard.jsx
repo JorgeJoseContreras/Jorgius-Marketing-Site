@@ -1282,8 +1282,32 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
     setSelectedUser(u);
     const meta = u.user_metadata || {};
     setEditPlan(meta.plan || 'demo');
-    setEditPhone(formatPhoneNumber(meta.phone_number || ''));
-    setEditUsername(meta.username || u.email.split('@')[0]);
+    setEditPhone(formatPhoneNumber(u.bound_phone || meta.phone_number || ''));
+    setEditUsername(meta.username || (u.email || '').split('@')[0]);
+  };
+
+  const handleBindUser = async () => {
+    const phone = editPhone.trim();
+    if (!phone || !window.confirm(`Bind ${selectedUser.email || selectedUser.id} to roster phone ${phone}?`)) return;
+    setLoading(true);
+    setErrorMsg('');
+    setSuccessMsg('');
+    try {
+      const res = await portalFetch(`/api/admin/supabase/users/${encodeURIComponent(selectedUser.id)}/binding`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body.ok) throw new Error(body.detail || `HTTP ${res.status}`);
+      setSelectedUser(null);
+      await fetchAllUsers();
+      setSuccessMsg('Supabase account bound to the roster phone.');
+    } catch (err) {
+      setErrorMsg('Failed to bind user: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleSaveUserEdit = async (e) => {
@@ -3848,6 +3872,32 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                     </h3>
                     <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: '18px' }}>
                       Modifying settings for <strong style={{ color: '#fff' }}>{selectedUser.email}</strong>
+                      {!String(selectedUser.id).startsWith('db-') && (
+                        <span style={{ color: selectedUser.bound_phone ? '#34d399' : '#fbbf24' }}>
+                          {' '}· {selectedUser.bound_phone ? `Bound to ${selectedUser.bound_phone}` : 'Unbound Supabase account'}
+                        </span>
+                      )}
+                      {!String(selectedUser.id).startsWith('db-') && !selectedUser.bound_phone && (
+                        <button
+                          type="button"
+                          onClick={handleBindUser}
+                          disabled={loading || !editPhone.trim()}
+                          style={{
+                            marginLeft: '10px',
+                            padding: '4px 10px',
+                            borderRadius: '6px',
+                            border: '1px solid rgba(96, 165, 250, 0.4)',
+                            background: 'rgba(96, 165, 250, 0.14)',
+                            color: '#93c5fd',
+                            fontSize: '0.75rem',
+                            fontWeight: '600',
+                            cursor: loading || !editPhone.trim() ? 'not-allowed' : 'pointer',
+                            opacity: loading || !editPhone.trim() ? 0.5 : 1,
+                          }}
+                        >
+                          Bind to entered phone
+                        </button>
+                      )}
                     </p>
 
                     <form onSubmit={handleSaveUserEdit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -3932,7 +3982,14 @@ export default function Dashboard({ user, onSignOut, onOpenStatus }) {
                         const meta = u.user_metadata || {};
                         return (
                           <tr key={u.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)', transition: 'background 0.2s ease' }} className="hover-row">
-                            <td style={{ padding: '12px 20px', fontWeight: '500', color: '#fff' }}>{u.email}</td>
+                            <td style={{ padding: '12px 20px', fontWeight: '500', color: '#fff' }}>
+                              {u.email || u.id}
+                              {!String(u.id).startsWith('db-') && (
+                                <div style={{ fontSize: '0.7rem', marginTop: '2px', color: u.bound_phone ? '#34d399' : '#fbbf24' }}>
+                                  {u.bound_phone ? `Bound to ${u.bound_phone}` : 'Unbound'}
+                                </div>
+                              )}
+                            </td>
                             <td style={{ padding: '12px 20px', color: 'var(--text-secondary)' }}>{meta.username || '-'}</td>
                             <td style={{ padding: '12px 20px', color: 'var(--text-secondary)' }}>
                               {meta.phone_number ? formatPhoneNumber(meta.phone_number) : '-'}
